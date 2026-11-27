@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SentinelX | SOC Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #080e19;
+            color: #e2e8f0;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 30px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #253348;
+            padding-bottom: 20px;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            color: #22d3ee;
+            letter-spacing: 3px;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+        }
+
+        #status {
+            color: #4ade80;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+        }
+
+        .card, .section {
+            background: #111d2e;
+            border: 1px solid #253348;
+            border-radius: 12px;
+            padding: 25px;
+        }
+
+        .card p {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .number {
+            font-size: 38px;
+            font-weight: bold;
+        }
+
+        .cyan { color: #22d3ee; }
+        .red { color: #f87171; }
+        .yellow { color: #fbbf24; }
+        .purple { color: #a78bfa; }
+
+        .section {
+            margin-top: 25px;
+        }
+
+        .chart {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        #donut {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            background: #253348;
+            display: grid;
+            place-items: center;
+        }
+
+        .center {
+            width: 125px;
+            height: 125px;
+            border-radius: 50%;
+            background: #111d2e;
+            display: grid;
+            place-content: center;
+            text-align: center;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 16px;
+            text-align: left;
+            border-bottom: 1px solid #253348;
+        }
+
+        th {
+            color: #94a3b8;
+        }
+
+        tr:hover {
+            background: #172539;
+        }
+
+        .severity {
+            color: #f87171;
+            font-weight: bold;
+        }
+
+        footer {
+            text-align: center;
+            color: #64748b;
+            margin-top: 30px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div>
+            <h1>🛡 SENTINELX</h1>
+            <p class="subtitle">Security Operations Center</p>
+        </div>
+        <div id="status">● CONNECTING</div>
+    </header>
+
+    <div class="stats">
+
+        <div class="card">
+            <p>TOTAL EVENTS</p>
+            <div class="number cyan" id="events">0</div>
+        </div>
+
+        <div class="card">
+            <p>SECURITY ALERTS</p>
+            <div class="number red" id="count">0</div>
+        </div>
+
+        <div class="card">
+            <p>BRUTE-FORCE ALERTS</p>
+            <div class="number yellow" id="brute">0</div>
+        </div>
+
+        <div class="card">
+            <p>PORT SCAN ALERTS</p>
+            <div class="number purple" id="scans">0</div>
+        </div>
+
+    </div>
+
+    <div class="section">
+        <h2>Threat Distribution</h2>
+
+        <div class="chart">
+            <div id="donut">
+                <div class="center">
+                    <strong class="number" id="chartTotal">0</strong>
+                    <small>ALERTS</small>
+                </div>
+            </div>
+
+            <div>
+                <p class="yellow">
+                    ● Brute Force:
+                    <span id="brutePercent">0%</span>
+                </p>
+
+                <p class="purple">
+                    ● Port Scan:
+                    <span id="scanPercent">0%</span>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>Recent Security Alerts</h2>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>TIME</th>
+                        <th>THREAT</th>
+                        <th>SOURCE IP</th>
+                        <th>DESTINATION IP</th>
+                        <th>SEVERITY</th>
+                    </tr>
+                </thead>
+                <tbody id="alerts"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <footer>
+        SentinelX v1.0 | Security Monitoring Platform
+        | Auto-refresh every 2 seconds
+    </footer>
+
+    <script>
+        async function updateDashboard() {
+            try {
+                const responses = await Promise.all([
+                    fetch('/stats'),
+                    fetch('/alerts')
+                ]);
+
+                if (responses.some(r => !r.ok)) {
+                    throw new Error('API unavailable');
+                }
+
+                const stats = await responses[0].json();
+                const alerts = await responses[1].json();
+
+                const brute = alerts.filter(
+                    a => a.threat.includes('brute-force')
+                ).length;
+
+                const scans = alerts.filter(
+                    a => a.threat.includes('port scan')
+                ).length;
+
+                document.getElementById('events').textContent =
+                    stats.total_events;
+
+                document.getElementById('count').textContent =
+                    stats.total_alerts;
+
+                document.getElementById('brute').textContent = brute;
+                document.getElementById('scans').textContent = scans;
+
+                const total = brute + scans;
+                const bp = total ? Math.round(brute / total * 100) : 0;
+                const sp = total ? 100 - bp : 0;
+
+                document.getElementById('chartTotal').textContent = total;
+                document.getElementById('brutePercent').textContent = bp + '%';
+                document.getElementById('scanPercent').textContent = sp + '%';
+
+                document.getElementById('donut').style.background =
+                    total
+                    ? `conic-gradient(#fbbf24 0% ${bp}%, #a78bfa ${bp}% 100%)`
+                    : '#253348';
+
+                const table = document.getElementById('alerts');
+                table.replaceChildren();
+
+                if (alerts.length === 0) {
+                    const cell = table.insertRow().insertCell();
+                    cell.colSpan = 5;
+                    cell.textContent = 'No security alerts yet.';
+                }
+
+                for (const alert of alerts) {
+                    const row = table.insertRow();
+
+                    const values = [
+                        new Date(alert.timestamp).toLocaleTimeString(),
+                        alert.threat,
+                        alert.source_ip,
+                        alert.destination_ip,
+                        alert.severity
+                    ];
+
+                    values.forEach((value, index) => {
+                        const cell = row.insertCell();
+                        cell.textContent = value;
+
+                        if (index === 4) {
+                            cell.className = 'severity';
+                        }
+                    });
+                }
+
+                document.getElementById('status').textContent =
+                    '● SYSTEM ONLINE';
+
+                document.getElementById('status').style.color =
+                    '#4ade80';
+
+            } catch (error) {
+                document.getElementById('status').textContent =
+                    '● CONNECTION ERROR';
+
+                document.getElementById('status').style.color =
+                    '#f87171';
+            }
+        }
+
+        updateDashboard();
+        setInterval(updateDashboard, 2000);
+    </script>
+
+</body>
+</html>
